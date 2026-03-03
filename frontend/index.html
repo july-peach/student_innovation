@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>华电助手 - 校园资讯智能问答系统</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 自定义CSS -->
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fa fa-university mr-2"></i>华电助手
+            </a>
+            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ml-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="#">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">学堂导航</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">校园服务</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">关于我们</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- 英雄区域 -->
+    <section class="hero-section">
+        <div class="container">
+            <div class="row justify-content-center text-center">
+                <div class="col-md-8">
+                    <h1 class="hero-title">华电校园资讯智能问答系统</h1>
+                    <p class="hero-description">基于大语言模型的校园新闻智能问答助手，随时随地获取华电最新资讯，解答你的校园疑问</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 搜索区域 -->
+    <section class="search-container">
+        <div class="container">
+                <div class="search-box">
+                    <div class="search-input-container">
+                        <div class="search-input-wrapper">
+                            <input type="text" class="search-input" placeholder="有什么想了解的华电资讯？试试问..." id="question-input">
+                            <div class="voice-wave" id="voice-wave">
+                                <span></span><span></span><span></span><span></span><span></span><span></span>
+                            </div>
+                            <button type="button" class="mic-button" id="mic-button" title="语音输入">
+                                <i class="fa fa-microphone"></i>
+                            </button>
+                        </div>
+                        <button type="button" class="search-button" id="send-button">发送</button>
+                    </div>
+                    <div class="quick-access">
+                        <div class="quick-tag" data-query="最新通知">最新通知</div>
+                        <div class="quick-tag" data-query="学术讲座">学术讲座</div>
+                        <div class="quick-tag" data-query="考试安排">考试安排</div>
+                        <div class="quick-tag" data-query="奖学金申请">奖学金申请</div>
+                        <div class="quick-tag" data-query="选课指南">选课指南</div>
+                    </div>
+                </div>
+        </div>
+    </section>
+    
+    <!-- 主要内容 -->
+    <div class="main-content">
+        <div class="container">
+            <div class="row">
+                <!-- 聊天区域 -->
+                <div class="col-md-8">
+                    <div class="chat-section">
+                        <div class="chat-header">
+                            <h3>
+                                <i class="fa fa-comments"></i>与华电助手对话
+                                <button id="voice-toggle" class="voice-toggle-button"><i class="fa fa-volume-off"></i></button>
+                            </h3>
+                            <div class="chat-timestamp" id="chat-timestamp">
+                                实时对话：<span id="current-time"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="chat-messages" id="chat-messages">
+                            <div class="chat-welcome" id="chat-welcome">
+                                <p class="chat-welcome-text">你好，我是华电校园助手。有什么想了解的？</p>
+                                <p class="chat-welcome-hint">试试问我：</p>
+                                <div class="chat-welcome-suggestions">
+                                    <span class="welcome-tag" data-query="最近有什么校园新闻">最近有什么校园新闻</span>
+                                    <span class="welcome-tag" data-query="学术讲座安排">学术讲座安排</span>
+                                    <span class="welcome-tag" data-query="考试安排">考试安排</span>
+                                    <span class="welcome-tag" data-query="奖学金申请">奖学金申请</span>
+                                    <span class="welcome-tag" data-query="选课指南">选课指南</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 加载状态 -->
+                        <div class="loading" id="loading">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-2">正在生成回答，请稍候...</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 侧边栏 -->
+                <div class="col-md-4">
+                    <div class="sidebar">
+                        <!-- 最新公告 -->
+                        <div class="sidebar-section">
+                            <h4 class="sidebar-title">
+                                <i class="fa fa-bullhorn"></i>最新公告
+                            </h4>
+                            <ul class="announcement-list">
+                                <li class="announcement-item">
+                                    <div class="announcement-title">2025年春季学期团校培训即将举行</div>
+                                    <div class="announcement-date">
+                                        <i class="fa fa-calendar"></i>05-10
+                                    </div>
+                                </li>
+                                <li class="announcement-item">
+                                    <div class="announcement-title">关于5月劳动节放假安排的通知</div>
+                                    <div class="announcement-date">
+                                        <i class="fa fa-calendar"></i>05-08
+                                    </div>
+                                </li>
+                                <li class="announcement-item">
+                                    <div class="announcement-title">2025年度复学申请工作启动</div>
+                                    <div class="announcement-date">
+                                        <i class="fa fa-calendar"></i>05-06
+                                    </div>
+                                </li>
+                                <li class="announcement-item">
+                                    <div class="announcement-title">图书馆5月12日至5月15日闭馆通知</div>
+                                    <div class="announcement-date">
+                                        <i class="fa fa-calendar"></i>05-05
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                        
+                        <!-- 热门问答分类 -->
+                        <div class="sidebar-section">
+                            <h4 class="sidebar-title">
+                                <i class="fa fa-question-circle"></i>热门问答分类
+                            </h4>
+                            <ul class="category-list">
+                                <li class="category-item">
+                                    <span class="category-icon"><i class="fa fa-graduation-cap"></i></span>
+                                    <span>教务信息</span>
+                                </li>
+                                <li class="category-item">
+                                    <span class="category-icon"><i class="fa fa-book"></i></span>
+                                    <span>学术资源</span>
+                                </li>
+                                <li class="category-item">
+                                    <span class="category-icon"><i class="fa fa-calendar"></i></span>
+                                    <span>活动安排</span>
+                                </li>
+                                <li class="category-item">
+                                    <span class="category-icon"><i class="fa fa-users"></i></span>
+                                    <span>校园生活</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- JavaScript -->
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.0/dist/js/bootstrap.min.js"></script>
+    <!-- 自定义JavaScript -->
+    <script src="js/script.js"></script>
+</body>
+</html>
