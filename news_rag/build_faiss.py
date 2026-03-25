@@ -18,8 +18,7 @@ import faiss  # type: ignore[import-untyped]
 import numpy as np
 
 from db.database import DatabaseManager
-
-from .embeddings_dashscope import embed_texts
+from backend.services.embeddings_dashscope import embed_texts
 
 
 def load_all_chunks(connection) -> Tuple[List[int], List[str]]:

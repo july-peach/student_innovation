@@ -18,8 +18,7 @@ import faiss  # type: ignore[import-untyped]
 import numpy as np
 
 from db.database import DatabaseManager
-
-from .embeddings_dashscope import embed_texts
+from backend.services.embeddings_dashscope import embed_texts
 
 
 def load_index(index_path: str = "news_chunks.faiss") -> faiss.Index:
@@ -70,7 +69,7 @@ def fetch_chunk_and_news_meta(
 
     返回：
         与 chunk_ids 顺序一致的列表，每项为一个 dict，包含：
-        chunk_id, source_table, news_id, chunk_text；
+        chunk_id, source_table, news_id, chunk_index, chunk_text；
         若新闻表查到了则还有 title, publish_time, unit, source_url；
         若某条新闻表查询失败则会有 "error" 键。
     """
@@ -81,30 +80,31 @@ def fetch_chunk_and_news_meta(
 
     # 第一步：从 news_chunk 批量取出 (source_table, news_id, chunk_text)
     placeholders = ", ".join(["%s"] * len(chunk_ids))
-    chunk_map: Dict[int, Tuple[str, int, str]] = {}
+    chunk_map: Dict[int, Tuple[str, int, int, str]] = {}
 
     with connection.cursor() as cursor:
         sql = f"""
-        SELECT chunk_id, source_table, news_id, chunk_text
+        SELECT chunk_id, source_table, news_id, chunk_index, chunk_text
         FROM news_chunk
         WHERE chunk_id IN ({placeholders})
         """
         cursor.execute(sql, tuple(chunk_ids))
         for row in cursor.fetchall():
             cid = int(row[0])
-            chunk_map[cid] = (row[1], int(row[2]), row[3])
+            chunk_map[cid] = (row[1], int(row[2]), int(row[3]), row[4])
 
     # 第二步：按来源表 + news_id 查新闻元信息（假设各新闻表均有 title, publish_time, unit, source_url）
     with connection.cursor() as cursor:
         for cid in chunk_ids:
             if cid not in chunk_map:
                 continue
-            source_table, news_id, chunk_text = chunk_map[cid]
+            source_table, news_id, chunk_index, chunk_text = chunk_map[cid]
 
             meta: Dict[str, Any] = {
                 "chunk_id": cid,
                 "source_table": source_table,
                 "news_id": news_id,
+                "chunk_index": chunk_index,
                 "chunk_text": chunk_text,
             }
 
@@ -181,10 +181,152 @@ def semantic_search(
     return metas
 
 
+def dedupe_references_for_frontend(
+    references: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """
+    仅用于前端「参考文档」列表展示的去重，不影响传入大模型的上下文。
+
+    同一篇新闻 (source_table + news_id) 只保留 score 最高的一条；无 news 维度时退回 chunk_id。
+    """
+    if not references:
+        return []
+
+    def _score(r: Dict[str, Any]) -> float:
+        try:
+            return float(r.get("score") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    sorted_refs = sorted(references, key=_score, reverse=True)
+    seen: set[Tuple[Any, ...]] = set()
+    out: List[Dict[str, Any]] = []
+    for r in sorted_refs:
+        st = r.get("source_table")
+        nid = r.get("news_id")
+        if st is not None and nid is not None:
+            key = ("news", str(st), int(nid))
+        else:
+            key = ("chunk", r.get("chunk_id"))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(r)
+    return out
+
+
+def search_and_rerank(
+    query: str,
+    initial_top_k: int = 15,
+    final_top_k: int = 4,
+    index_path: str = "news_chunks.faiss",
+) -> List[Dict[str, Any]]:
+    """
+    检索、分组、拼接和重排切片，返回完整语义块
+    
+    参数：
+        query: 用户问句或关键词
+        initial_top_k: 初始检索的切片数量，默认15
+        final_top_k: 最终返回的完整语义块数量，默认4
+        index_path: Faiss 索引文件路径
+    
+    返回：
+        列表，每项为一个完整语义块，包含：
+        - source_table, news_id, title, publish_time, unit, source_url：新闻元信息
+        - chunk_text：拼接后的完整语义
+        - score：重排后的相似度分数
+    """
+    # 1. 检索出更多的切片
+    initial_results = semantic_search(query, top_k=initial_top_k, index_path=index_path)
+    
+    if not initial_results:
+        return []
+    
+    # 2. 按新闻分组
+    news_groups = {}
+    for chunk in initial_results:
+        key = (chunk['source_table'], chunk['news_id'])
+        if key not in news_groups:
+            news_groups[key] = {
+                'chunks': [],
+                'title': chunk.get('title'),
+                'publish_time': chunk.get('publish_time'),
+                'unit': chunk.get('unit'),
+                'source_url': chunk.get('source_url')
+            }
+        news_groups[key]['chunks'].append(chunk)
+    
+    # 3. 对每个新闻的切片按索引排序并拼接相邻切片
+    semantic_blocks = []
+    for key, group in news_groups.items():
+        source_table, news_id = key
+        chunks = group['chunks']
+        
+        # 按切片索引排序
+        chunks.sort(key=lambda x: x.get('chunk_index', 0))
+        
+        # 拼接相邻切片
+        merged_chunks = []
+        current_chunk = None
+        
+        for chunk in chunks:
+            chunk_index = chunk.get('chunk_index', 0)
+            
+            if current_chunk is None:
+                current_chunk = {
+                    'source_table': source_table,
+                    'news_id': news_id,
+                    'title': group['title'],
+                    'publish_time': group['publish_time'],
+                    'unit': group['unit'],
+                    'source_url': group['source_url'],
+                    'chunk_text': chunk['chunk_text'],
+                    'start_chunk': chunk_index,
+                    'end_chunk': chunk_index,
+                    'total_score': chunk.get('score', 0)
+                }
+            else:
+                # 如果是相邻切片，合并
+                if chunk_index == current_chunk['end_chunk'] + 1:
+                    current_chunk['chunk_text'] += ' ' + chunk['chunk_text']
+                    current_chunk['end_chunk'] = chunk_index
+                    current_chunk['total_score'] += chunk.get('score', 0)
+                else:
+                    # 否则，保存当前合并的切片并开始新的合并
+                    merged_chunks.append(current_chunk)
+                    current_chunk = {
+                        'source_table': source_table,
+                        'news_id': news_id,
+                        'title': group['title'],
+                        'publish_time': group['publish_time'],
+                        'unit': group['unit'],
+                        'source_url': group['source_url'],
+                        'chunk_text': chunk['chunk_text'],
+                        'start_chunk': chunk_index,
+                        'end_chunk': chunk_index,
+                        'total_score': chunk.get('score', 0)
+                    }
+        
+        if current_chunk:
+            merged_chunks.append(current_chunk)
+        
+        # 计算平均分数
+        for block in merged_chunks:
+            chunk_count = block['end_chunk'] - block['start_chunk'] + 1
+            block['score'] = block['total_score'] / chunk_count
+            del block['total_score']
+        
+        semantic_blocks.extend(merged_chunks)
+    
+    # 4. 重排，取top3~5
+    semantic_blocks.sort(key=lambda x: x.get('score', 0), reverse=True)
+    return semantic_blocks[:final_top_k]
+
+
 if __name__ == "__main__":
     # 命令行小测试：输入一句话，打印 top 5 条相关新闻
     q = input("请输入查询内容：")
-    results = semantic_search(q, top_k=5)
+    results = search_and_rerank(q, initial_top_k=15, final_top_k=4)
     for idx, r in enumerate(results, start=1):
         print(f"\n[{idx}] 标题：{r.get('title')}")
         print(f"    来源表：{r.get('source_table')} / 新闻ID：{r.get('news_id')}")

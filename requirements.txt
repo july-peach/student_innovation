@@ -3,6 +3,8 @@ uvicorn
 pydantic
 python-dotenv
 requests
+pymysql
 faiss-cpu
 numpy
 dashscope
+pypinyin

@@ -30,9 +30,29 @@ import os
 
 # 添加项目根目录到Python路径
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from backend.api.endpoints import health_check, get_latest_news, ask_question
-from backend.api.endpoints import QuestionRequest, AnswerResponse
+# 导入API端点
+from backend.api.endpoints import (
+    health_check,
+    get_latest_news,
+    ask_question,
+    text_to_speech,
+    text_to_speech_stream,
+    get_viseme_sequence,
+    search_news,
+    get_news_detail,
+    summarize_news,
+)
+from backend.api.endpoints import (
+    QuestionRequest,
+    AnswerResponse,
+    TTSRequest,
+    SearchRequest,
+    SearchResponse,
+    NewsDetailRequest,
+    NewsDetailResponse,
+    SummaryRequest,
+    SummaryResponse,
+)
 
 # Faiss 索引文件：始终使用项目根目录下的路径，避免从 backend/ 运行时找不到
 FAISS_INDEX_PATH = os.path.join(_project_root, "news_chunks.faiss")
@@ -57,6 +77,12 @@ app.add_middleware(
 app.get("/health")(health_check)
 app.get("/latest-news")(get_latest_news)
 app.post("/ask", response_model=AnswerResponse)(ask_question)
+app.post("/tts")(text_to_speech)
+app.post("/tts-stream")(text_to_speech_stream)
+app.post("/viseme")(get_viseme_sequence)
+app.post("/search", response_model=SearchResponse)(search_news)
+app.post("/news-detail", response_model=NewsDetailResponse)(get_news_detail)
+app.post("/summarize", response_model=SummaryResponse)(summarize_news)
 
 if __name__ == "__main__":
     uvicorn.run(

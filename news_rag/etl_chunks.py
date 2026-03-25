@@ -20,8 +20,8 @@ from typing import Iterable
 
 from db.database import DatabaseManager
 
-from .config import NEWS_SOURCES
-from .chunker import chunk_news_record
+from news_rag.config import NEWS_SOURCES
+from news_rag.chunker import chunk_news_record
 
 
 def iter_news_rows(
@@ -111,7 +111,7 @@ def insert_chunks_for_source(connection, source_table: str, news_rows: Iterable[
                 ))
 
             sql = """
-            INSERT INTO news_chunk (source_table, news_id, chunk_index, chunk_text, start_char, end_char)
+            INSERT IGNORE INTO news_chunk (source_table, news_id, chunk_index, chunk_text, start_char, end_char)
             VALUES (%s, %s, %s, %s, %s, %s)
             """
             cursor.executemany(sql, values)

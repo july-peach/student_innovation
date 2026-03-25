@@ -13,7 +13,7 @@
 from dataclasses import dataclass
 from typing import List, Tuple
 
-from .config import CHUNK_MAX_CHARS, CHUNK_OVERLAP_CHARS
+from news_rag.config import CHUNK_MAX_CHARS, CHUNK_OVERLAP_CHARS
 
 
 @dataclass

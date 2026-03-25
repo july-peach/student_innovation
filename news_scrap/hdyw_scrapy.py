@@ -151,7 +151,7 @@ def main():
     base_list_url = "https://news.ncepu.edu.cn/hdyw/"
     list_urls = []
     list_urls.append(f"{base_list_url}index.htm")
-    for page_num in range(40, 60):
+    for page_num in range(1, 10):
         page_url = f"{base_list_url}index{page_num}.htm"
         list_urls.append(page_url)
     for list_url in list_urls:

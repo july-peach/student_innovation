@@ -2,8 +2,8 @@ import requests
 import json
 
 # 测试后端的/ask端点
-url = "http://localhost:8002/ask"
-headers = {"Content-Type": "application/json"}
+url = "http://localhost:8001/ask"
+headers = {"Content-Type":"application/json"}
 data = {"question": "毕天姝", "top_k": 5}
 
 print("测试后端/ask端点...")
